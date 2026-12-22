@@ -71,6 +71,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .ph{display:flex;gap:8px;align-items:center;margin-bottom:10px}
 .ph b{font-family:Poppins,sans-serif;font-size:18px;flex:1}
 .x{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--mut);font-size:24px;line-height:1;border-radius:8px;cursor:pointer}.x:hover{color:var(--orgT)}
+.chkbox{border:1.5px solid var(--orgT);border-radius:12px;padding:12px 14px;margin-bottom:18px;font-size:14px}.chkbox b{font-family:Poppins,sans-serif;color:var(--orgT)}.chkbox ul{margin:6px 0 0;padding-left:18px}
 .warn{color:var(--orgT);font-size:13px;font-weight:600;margin:8px 0 0}
 .chk{display:flex;gap:10px;align-items:center;font-size:15px;margin-top:10px}.chk input{width:22px;height:22px}
 #pastePanel{background:var(--light);border-radius:12px;padding:14px;margin-bottom:18px}
@@ -100,7 +101,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}
 .pg .cap{text-align:center;font-style:italic;margin:16px 0 2px}.pg .cap b{font-weight:400}
 .pg .tn{font-size:11px;font-style:italic;margin:2px 0 10px}
 .pg .ok{color:#1b7a45;font-weight:500}.pg .ng{color:#b3261e;font-weight:500}
-.pg .qr{margin-top:14px}.pg .qr img{width:140px;height:140px;display:block;image-rendering:pixelated}.pg .qr i{font-size:12px}
+.pg .qr{margin-top:14px}.pg .qrs{display:flex;flex-wrap:wrap;gap:10px}.pg .qr figure{margin:0;text-align:center;font-size:11px}.pg .qr img{width:140px;height:140px;display:block;image-rendering:pixelated}.pg .qr i{font-size:12px}
 .pg.draft::after{content:"DRAFT";position:absolute;top:44%;left:50%;transform:translate(-50%,-50%) rotate(-32deg);font:700 150px/1 Roboto,sans-serif;color:rgba(200,30,30,.07);pointer-events:none;letter-spacing:.1em}
 .pg.cv{height:1123px}.pg.cv img.cvi{position:absolute;inset:0;width:100%;height:100%}
 .pg.lt{background-image:var(--ltimg);padding:120px 73px 170px 77px;font-size:13px}
@@ -132,6 +133,7 @@ label.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}
     <p class="note" id="pasteMsg"></p>
    </div>
 
+   <div id="checks"></div>
    <h2>Laporan</h2>
    <div class="two">
     <label class="f full">No. proyek / laporan<input id="r_no"></label>
@@ -289,7 +291,7 @@ function model(){
   if(cp.length){bi('Perbandingan kapasitas hasil CAPWAP terhadap kapasitas rencana disajikan pada Tabel 3.','The comparison of CAPWAP capacity against the design capacity is presented in Table 3.');
    blocks.push({t:'table',cap:['Table 3.','Design Capacity Check'],w:[16,21,21,16,26],
     head:[`No Tiang\n${I}Pile No.${I}`,`Kapasitas Rencana\n${I}Design Capacity${I}\n(Ton)`,`Kapasitas CAPWAP\n${I}CAPWAP Capacity${I}\n(Ton)`,`Rasio\n${I}Ratio${I}`,`Keterangan\n${I}Remarks${I}`],
-    rows:cp.map(p=>{const r=num(p.Ru)/num(p.Q),ok=r>=1;return[clean(p.no),f1(p.Q),f1(p.Ru),isFinite(r)?r.toFixed(2):'—',{v:ok?`Memenuhi\n${I}Complies${I}`:`Tidak memenuhi\n${I}Does not comply${I}`,c:ok?'ok':'ng'}]})})}}
+    rows:cp.map(p=>{const r=num(p.Ru)/num(p.Q),ok=r>=1;if(!isFinite(r))return[clean(p.no),f1(p.Q),f1(p.Ru),'—',`Data belum lengkap\n${I}Incomplete data${I}`];return[clean(p.no),f1(p.Q),f1(p.Ru),r.toFixed(2),{v:ok?`Memenuhi\n${I}Complies${I}`:`Tidak memenuhi\n${I}Does not comply${I}`,c:ok?'ok':'ng'}]})})}}
  blocks.push({t:'qr'});
  return blocks}
 const APX=[['A',n=>`(${n}) Data PDA dan Analisis CAPWAP`,n=>`(${n}) PDA Data and CAPWAP Analysis`],['B',()=>'Spesifikasi Alat PDA',()=>'Specification of PDA Equipment'],['C',()=>'Kalibrasi Transducer & Accelerometer',()=>'Transducer & Accelerometer Calibrations'],['D',()=>'Denah Pondasi',()=>'Foundation Layout'],['E',()=>'Data Tiang',()=>'Piling Record']];
@@ -299,12 +301,18 @@ const TOC=[['1. PENDAHULUAN / ','INTRODUCTION','1'],['2. PILE DRIVING ANALYZER (
 
 /* ---------- QR ---------- */
 const dimM=s=>{const n=(String(s).match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>+(parseFloat(x.replace(',','.'))/100).toFixed(3));return n.length?`D${n.join('x')}m`:'D—'};
-function qrText(){const d=pd(D.r.date),dd=d?`${String(d[2]).padStart(2,'0')}/${String(d[1]+1).padStart(2,'0')}/${String(d[0]).slice(-2)}`:'';
- return[`${clean(D.p.name).toUpperCase()}; ${dd}`,...D.piles.map(p=>`${clean(p.no)}; ${dimM(p.dim)}; Qu${f1(p.Ru)}T; Fs${f1(p.Rs)}T; Eb${f1(p.Rb)}T; ${f1(p.S)}mm`)].join('\n')}
-let qrCache={t:null,url:null};
-function qrURL(){const t=qrText();if(qrCache.t===t)return qrCache.url;let url=null;
- if(window.qrcode){try{qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];const q=qrcode(0,'M');q.addData(t,'Byte');q.make();const n=q.getModuleCount(),cs=8,qz=4,sz=(n+2*qz)*cs,c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+qz)*cs,(r+qz)*cs,cs,cs);url=c.toDataURL('image/png')}catch(e){url=null}}
- qrCache={t,url};return url}
+const qv=v=>isFinite(num(v))?num(v).toFixed(1):'-';
+function qrHead(){const d=pd(D.r.date),dd=d?`${String(d[2]).padStart(2,'0')}/${String(d[1]+1).padStart(2,'0')}/${String(d[0]).slice(-2)}`:'';return `${clean(D.p.name).toUpperCase()}; ${dd}`}
+const qrLine=p=>`${clean(p.no)}; ${dimM(p.dim)}; Qu${qv(p.Ru)}T; Fs${qv(p.Rs)}T; Eb${qv(p.Rb)}T; ${qv(p.S)}mm`;
+/* one QR holds the project line plus as many pile lines as fit in about 600 bytes, so each code stays easy to scan */
+function qrTexts(){const head=qrHead(),enc=new TextEncoder(),out=[];let cur=[head];
+ D.piles.forEach(p=>{const l=qrLine(p);if(cur.length>1&&enc.encode([...cur,l].join('\n')).length>600){out.push(cur.join('\n'));cur=[head]}cur.push(l)});out.push(cur.join('\n'));return out}
+let qrCache={t:null,urls:null};
+function qrMake(t){qrcode.stringToBytes=qrcode.stringToBytesFuncs['UTF-8'];const q=qrcode(0,'M');q.addData(t,'Byte');q.make();const n=q.getModuleCount(),cs=6,qz=4,sz=(n+2*qz)*cs,c=document.createElement('canvas');c.width=c.height=sz;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,sz,sz);x.fillStyle='#000';for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+qz)*cs,(r+qz)*cs,cs,cs);return c.toDataURL('image/png')}
+/* returns an array of PNG data URLs, or null when the QR library did not load */
+function qrURLs(){const ts=qrTexts(),key=ts.join('\u0003');if(qrCache.t===key)return qrCache.urls;let urls=null;
+ if(window.qrcode){try{urls=ts.map(qrMake)}catch(e){urls=null}}
+ qrCache={t:key,urls};return urls}
 
 /* ---------- cover (template image + text drawn on canvas) ---------- */
 let coverCache={k:null,url:null},coverImg=null;
@@ -318,10 +326,12 @@ async function coverURL(){
  x.font='400 21px Roboto, Arial, sans-serif';x.textAlign='right';
  x.fillText(`Proyek: ${clean(D.r.no)}`,1119,233);x.fillText(`Book ${clean(D.r.book)}`,1119,260);x.fillText(`Rev: ${clean(D.r.rev)}`,1119,286);
  x.textAlign='center';x.font='italic 400 26px Roboto, Arial, sans-serif';
- const piles=D.piles.map(p=>clean(p.no)).filter(Boolean).join(', ');wrap(x,piles,507,529,760,30).forEach(([t,y])=>x.fillText(t,507,y));
- x.fillStyle='#1d1d1d';x.font='700 31px "Roboto Condensed", "Arial Narrow", Arial, sans-serif';
- const pl=wrap(x,clean(D.p.name).toUpperCase(),507,670.5,600,35);pl.forEach(([t,y])=>x.fillText(t,507,y));
- let y=670.5+pl.length*35;x.fillText('PROJECT',507,y);
+ const nos=D.piles.map(p=>clean(p.no)).filter(Boolean);let pls=wrap(x,nos.join(', '),507,529,760,30);
+ if(pls.length>3)pls=wrap(x,`${nos[0]} – ${nos[nos.length-1]} (${nos.length} piles, see Table 1)`,507,529,760,30);pls.slice(0,3).forEach(([t,y])=>x.fillText(t,507,y));
+ x.fillStyle='#1d1d1d';let fs=31,lh=35,pl;
+ for(;;){x.font=`700 ${fs}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;lh=Math.round(fs*1.13);pl=wrap(x,clean(D.p.name).toUpperCase(),507,670.5,600*31/fs>760?760:600*31/fs,lh);if(pl.length<=6||fs<=18)break;fs-=2}
+ pl=pl.slice(0,8);pl.forEach(([t,y])=>x.fillText(t,507,y));x.font=`700 ${fs}px "Roboto Condensed", "Arial Narrow", Arial, sans-serif`;
+ let y=670.5+pl.length*lh;x.fillText('PROJECT',507,y);
  x.font='400 27px Roboto, Arial, sans-serif';x.fillStyle='#262626';x.fillText(clean(D.p.locen).toUpperCase(),507,y+31.5);
  x.font='400 25px Roboto, Arial, sans-serif';x.fillText(dLong(D.r.date),621,1644);
  const url=c.toDataURL('image/jpeg',0.9);coverCache={k:key,url};return url}
@@ -331,16 +341,20 @@ function wrap(x,txt,cx,y0,maxW,lh){const words=String(txt).split(/\s+/).filter(B
 /* ---------- HTML renderer ---------- */
 function rich(s){let b=false,it=false,o='';for(const part of String(s).split(/([\u0001\u0002\n])/)){if(part===B)b=!b;else if(part===I)it=!it;else if(part==='\n')o+='<br>';else if(part){let t=esc(part);if(it)t=`<i>${t}</i>`;if(b)t=`<b>${t}</b>`;o+=t}}return o}
 const dr=()=>D.o.draft?' draft':'';
-const bodyPg=(html,n,cls='')=>`<div class="pg bd${dr()} ${cls}">${html}<div class="pgn">Page | ${n}</div></div>`;
-function blocksHTML(bl){return bl.map(b=>{
+const bodyPg=(html,n,cls='')=>`<div class="pg bd${dr()} ${cls}"><div class="pgc">${html}</div><div class="pgn">Page | ${n}</div></div>`;
+const tocKey=b=>b.t==='h1'?String(b.id).split('.')[0]:b.t==='h2'?String(b.n).replace(/\.$/,''):'';
+function blocksHTML(bl){bl=bl.flatMap(b=>b.t==='table'&&b.notes&&b.notes.length?[b,{t:'tnotes',notes:b.notes}]:[b]);return bl.map(b=>{const h=blockHTML(b);if(!h)return'';const k=tocKey(b);return `<div class="blk" data-t="${b.t}"${k?` data-toc="${k}"`:''}>${h}</div>`}).join('')}
+function blockHTML(b){{
  if(b.t==='h1')return `<h4>${esc(b.id)}${b.en?' / <i>'+esc(b.en)+'</i>':''}</h4>`;
  if(b.t==='h2')return `<h5>${esc(b.n)}&nbsp; ${esc(b.id)} / <i>${esc(b.en)}</i></h5>`;
  if(b.t==='bi')return `<div class="bi"><div>${rich(b.id)}</div><div>${rich(b.en)}</div></div>`;
  if(b.t==='pn')return `<div class="bi"><div class="pn">${esc(b.text)}</div><div class="pn" style="color:#8a8a8a;font-style:italic">${esc(b.text)}</div></div>`;
  if(b.t==='list'){const tg=b.ord?'ol':'ul';return `<div class="bi"><div><${tg}>${b.items.map(x=>`<li>${rich(x[0])}</li>`).join('')}</${tg}></div><div><${tg}>${b.items.map(x=>`<li>${rich(x[1])}</li>`).join('')}</${tg}></div></div>`}
- if(b.t==='table')return `<p class="cap"><b><i>${esc(b.cap[0])}</i></b> <i>${esc(b.cap[1])}</i></p><table><thead><tr>${b.head.map((h,k)=>`<th style="width:${b.w[k]}%">${rich(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>typeof c==='object'?`<td class="${c.c}">${rich(c.v)}</td>`:`<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>${(b.notes||[]).map(n=>`<p class="tn">${esc(n)}</p>`).join('')}`;
- if(b.t==='qr'){if(!D.o.qr)return'';const u=qrURL();return u?`<div class="qr"><img src="${u}" alt="QR"><i>Scan code for Authentication</i></div>`:`<p class="tn">Kode QR membutuhkan koneksi internet untuk memuat library.</p>`}
- return''}).join('')}
+ if(b.t==='table')return `<p class="cap"><b><i>${esc(b.cap[0])}</i></b> <i>${esc(b.cap[1])}</i></p><table><thead><tr>${b.head.map((h,k)=>`<th style="width:${b.w[k]}%">${rich(h)}</th>`).join('')}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>typeof c==='object'?`<td class="${c.c}">${rich(c.v)}</td>`:`<td>${rich(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ if(b.t==='tnotes')return b.notes.map(n=>`<p class="tn">${esc(n)}</p>`).join('');
+ if(b.t==='qr'){if(!D.o.qr)return'';const us=qrURLs();if(!us)return `<p class="tn">Kode QR belum bisa dibuat: library QR tidak termuat. Periksa koneksi internet lalu muat ulang halaman.</p>`;
+  return `<div class="qr"><div class="qrs">${us.map((u,i)=>`<figure><img src="${u}" alt="QR ${i+1}">${us.length>1?`<figcaption>${i+1} / ${us.length}</figcaption>`:''}</figure>`).join('')}</div><i>Scan code for Authentication</i></div>`}
+ return''}}
 function letterHTML(){const P=D.p,n=D.piles.length;
  return `<div class="pg lt${dr()}"><div class="dt">${esc(D.r.city)}, ${dLong(D.r.date)}</div>
  <div class="to">Kepada / <i>To</i> :<br><b>${esc(P.attn)}</b><br>${esc(P.client)}<br>${esc(P.name)} Project<br>${esc(P.locen)}</div>
@@ -354,18 +368,46 @@ function LETTER(){const P=D.p,n=D.piles.length;return[{t:'bi',id:'Dengan hormat,
  {t:'bi',id:'Demikian hasil pengujian ini kami sajikan. Jika ada pertanyaan, silahkan untuk menghubungi kami.',en:'Finally, pile test results are presented. If there any question, please do not hesitate to call us.'}]}
 function tocHTML(){const n=D.piles.length;return bodyPg(`<h5 style="text-align:center;font-weight:700;margin-top:6px">DAFTAR ISI / <i>TABLE OF CONTENTS</i></h5><div class="toc">
  <div><span>SURAT PENGANTAR</span><span></span><span>ii</span></div><div><span>DAFTAR ISI / TABLE OF CONTENTS</span><span></span><span>iii</span></div>
- ${TOC.map(([a,b,p])=>`<div><span style="white-space:pre">${esc(a)}${b?'<i>'+esc(b)+'</i>':''}</span><span></span><span>${p}</span></div>`).join('')}
- <p style="margin-top:16px"><b>LAMPIRAN / <i>APPENDICES</i></b></p>${APX.map(([k,a,b])=>`<span class="ap">LAMPIRAN ${k} : ${esc(a(n))}<br><i>APPENDIX ${k} : ${esc(b(n))}</i></span>`).join('')}</div>`,'iii')}
+ ${TOC.map(([a,b,p],i)=>`<div><span style="white-space:pre">${esc(a)}${b?'<i>'+esc(b)+'</i>':''}</span><span></span><span data-tocp="${['1','2','2.1','2.2','2.3','2.4','3'][i]}">${p}</span></div>`).join('')}
+ <p style="margin-top:16px"><b>LAMPIRAN / <i>APPENDICES</i></b></p>${APX.map(([k,a,b])=>`<span class="ap">LAMPIRAN ${k} : ${esc(a(n))}<br><i>APPENDIX ${k} : ${esc(b(n))}</i></span>`).join('')}</div>`,'iii','tocpg')}
 const axPages=k=>k==='B'?AXB:(AX[k]||[]);
 function bodyPages(){const pages=[];let cur=[];model().forEach(b=>{if(b.t==='pb'){pages.push(cur);cur=[]}else cur.push(b)});pages.push(cur);return pages}
 async function renderPreview(){
  const pages=bodyPages(),n=D.piles.length;let num=pages.length;
  let h=`<div class="pg cv${dr()}"><img class="cvi" id="cvImg" alt="Sampul"></div>`+letterHTML()+tocHTML();
- pages.forEach((p,k)=>h+=bodyPg(blocksHTML(p),k+1));
+ pages.forEach((p,k)=>h+=bodyPg(blocksHTML(p),k+1,'flow'));
  APX.forEach(([k,a,b])=>{h+=bodyPg(`LAMPIRAN ${k} / <i>APPENDIX ${k}</i><br><br>${esc(a(n)).toUpperCase()}<br><span>${esc(b(n)).toUpperCase()}</span>`,++num,'dv');
   axPages(k).forEach(im=>h+=bodyPg(`<img src="${im.src}" alt="Lampiran ${k}">`,++num,'im'))});
- $('prev').innerHTML=h;fit();
+ $('prev').innerHTML=h;fit();paginate();
  try{const u=await coverURL();const el=$('cvImg');if(el)el.src=u}catch(e){}}
+/* split body pages that run past the bottom margin; long tables continue with their header row */
+function fitLetter(){const lt=$('prev').querySelector('.pg.lt');if(!lt)return;lt.style.fontSize='';
+ for(let f=13;f>=10;f-=0.5){lt.style.fontSize=f+'px';const r=lt.getBoundingClientRect();if(r.height/(r.width/794)<=1124)break}}
+function paginate(){fitLetter();
+ const root=$('prev'),LIM=1123-80,pages=[...root.querySelectorAll('.pg.flow')];
+ for(let i=0;i<pages.length;i++){const pg=pages[i];
+  for(let guard=0;guard<60;guard++){
+   const r=pg.getBoundingClientRect(),sc=r.width/794,lim=r.top+LIM*sc,pc=pg.querySelector('.pgc');let bl=[...pc.children];
+   /* a table whose rows all fit only sticks out by its border; it counts as fitting */
+   const over=b=>{if(b.getBoundingClientRect().bottom<=lim+1)return false;if(b.dataset.t==='table'){const rs=b.querySelectorAll('tbody tr');if(rs.length&&rs[rs.length-1].getBoundingClientRect().bottom<=lim+1)return false}return true};
+   let idx=bl.findIndex(over);if(idx<0)break;
+   const b=bl[idx];
+   if(b.dataset.t==='table'){const rows=[...b.querySelectorAll('tbody tr')],k=rows.findIndex(tr=>tr.getBoundingClientRect().bottom>lim+1);
+    if(k>0){const nb=b.cloneNode(true);rows.slice(k).forEach(tr=>tr.remove());b.querySelectorAll('.tn').forEach(x=>x.remove());
+     [...nb.querySelectorAll('tbody tr')].slice(0,k).forEach(tr=>tr.remove());const cp=nb.querySelector('.cap');if(cp)cp.insertAdjacentHTML('beforeend',' <i>(lanjutan / continued)</i>');
+     b.after(nb);bl=[...pc.children];idx=bl.indexOf(nb)}}
+   if(b.dataset.t==='list'){const cols=[...b.querySelectorAll('ol,ul')].map(l=>[...l.children]),nItems=cols[0].length;
+    let k=-1;for(let j=0;j<nItems;j++)if(cols.some(c=>c[j]&&c[j].getBoundingClientRect().bottom>lim+1)){k=j;break}
+    if(k>0){const nb=b.cloneNode(true);cols.forEach(c=>c.slice(k).forEach(li=>li.remove()));
+     [...nb.querySelectorAll('ol,ul')].forEach(l=>{[...l.children].slice(0,k).forEach(li=>li.remove());if(l.tagName==='OL')l.setAttribute('start',(+(l.getAttribute('start')||1))+k)});
+     b.after(nb);bl=[...pc.children];idx=bl.indexOf(nb)}}
+   while(idx>0&&['h1','h2','pn','bi'].includes(bl[idx-1].dataset.t)&&!(bl[idx-1].dataset.t==='bi'&&bl[idx]&&bl[idx].dataset.t!=='list'))idx--;
+   if(idx===0){if(bl.length>1)idx=1;else break}
+   const np=document.createElement('div');np.className=pg.className;np.innerHTML='<div class="pgc"></div><div class="pgn"></div>';
+   const npc=np.firstChild;bl.slice(idx).forEach(x=>npc.appendChild(x));pg.after(np);pages.splice(i+1,0,np);break}}
+ let n=0;const at={};
+ root.querySelectorAll('.pg.bd:not(.tocpg)').forEach(pg=>{n++;pg.querySelector('.pgn').textContent='Page | '+n;pg.querySelectorAll('[data-toc]').forEach(h=>{if(!(h.dataset.toc in at))at[h.dataset.toc]=n})});
+ root.querySelectorAll('[data-tocp]').forEach(e=>{if(at[e.dataset.tocp])e.textContent=at[e.dataset.tocp]})}
 function fit(){const w=$('prev').clientWidth-32;document.documentElement.style.setProperty('--k',Math.min(1,Math.max(.3,w/794)).toFixed(3))}
 
 /* ---------- DOCX renderer ---------- */
@@ -397,11 +439,11 @@ async function buildDocx(){
    out.push(new Table({width:{size:100,type:WidthType.PERCENTAGE},rows:[new TableRow({tableHeader:true,children:b.head.map((h,k)=>cell([P(h,{align:AlignmentType.CENTER,after:0,line:240},{size:18})],b.w[k],{borders:bd,shading:{type:ShadingType.CLEAR,color:'auto',fill:'FFFFFF'}}))}),
     ...b.rows.map(r=>new TableRow({children:r.map((c,k)=>{const o=typeof c==='object';return cell([P(o?c.v:c,{align:AlignmentType.CENTER,after:0,line:240},{size:19,bold:o,color:o?(c.c==='ok'?'1B7A45':'B3261E'):undefined})],b.w[k],{borders:bd,shading:{type:ShadingType.CLEAR,color:'auto',fill:'FFFFFF'}})})}))]}));
    (b.notes||[]).forEach(n=>out.push(P(n,{after:20,align:AlignmentType.LEFT},{italics:true,size:17})));out.push(...sep2());return}
-  if(b.t==='qr'){const u=D.o.qr&&qrURL();if(u)out.push({qr:u});return}
+  if(b.t==='qr'){const us=D.o.qr&&qrURLs();if(us)out.push({qr:us});return}
  });return out};
  const bl=model(),n=D.piles.length,Pj=D.p;
  let bodyKids=conv(bl);
- for(let i=0;i<bodyKids.length;i++)if(bodyKids[i]&&bodyKids[i].qr){const d=await u8(bodyKids[i].qr);bodyKids.splice(i,1,new Paragraph({spacing:{before:200,after:0},children:[new ImageRun({data:d,transformation:{width:130,height:130}})]}),P('Scan code for Authentication',{align:AlignmentType.LEFT},{italics:true,size:18}))}
+ for(let i=0;i<bodyKids.length;i++)if(bodyKids[i]&&bodyKids[i].qr){const d=[];for(const u of bodyKids[i].qr){d.push(new ImageRun({data:await u8(u),transformation:{width:130,height:130}}),new TextRun({text:'   '}))}bodyKids.splice(i,1,new Paragraph({spacing:{before:200,after:0},children:d}),P('Scan code for Authentication',{align:AlignmentType.LEFT},{italics:true,size:18}))}
  const page={size:{width:11906,height:16838},margin:{top:1700,bottom:1150,left:1130,right:1170,header:0,footer:560}};
  const ftr=t=>new Footer({children:[new Paragraph({alignment:AlignmentType.RIGHT,children:[...(D.o.draft?[new TextRun({text:'DRAFT     ',bold:true,color:'C0392B',font:FONT,size:18})]:[]),new TextRun({children:t,color:NAVY,bold:true,font:FONT,size:20})]})]});
  const bgHdr=async()=>new Header({children:[new Paragraph({children:[await bgFloat(ASSET.bg)]})]});
@@ -496,9 +538,12 @@ async function readFiles(k,files){
 /* ---------- form ---------- */
 const FIELDS=[['r_no','r','no'],['r_book','r','book'],['r_rev','r','rev'],['r_date','r','date'],['r_city','r','city'],['p_name','p','name'],['p_locid','p','locid'],['p_locen','p','locen'],['p_client','p','client'],['p_attn','p','attn'],['s_name','s','name'],['s_reg','s','reg']];
 function fillForm(){FIELDS.forEach(([id,g,k])=>{const e=$(id);if(document.activeElement!==e)e.value=D[g][k]??''});
- $('t_eq').value=D.eq;$('t_std').value=D.std;$('o_draft').checked=!!D.o.draft;$('o_chk').checked=!!D.o.chk;$('o_qr').checked=D.o.qr!==false;renderPiles();renderApx()}
+ $('t_eq').value=D.eq;$('t_std').value=D.std;$('o_draft').checked=!!D.o.draft;$('o_chk').checked=!!D.o.chk;$('o_qr').checked=D.o.qr!==false;renderPiles();renderApx();renderChecks()}
 const PF=[['no','No. tiang','text'],['dim','Dimensi (cm)','text'],['LT','LT (m)','number'],['LE','LE (m)','number'],['LP','LP (m)','number'],['date','Tanggal uji','date'],['Ru','Daya dukung total (ton)','number'],['Rs','Friksi (ton)','number'],['Rb','Ujung (ton)','number'],['S','Penurunan total (mm)','number'],['Sr','Penurunan tetap (mm)','number'],['Q','Kapasitas rencana (ton)','number']];
 function pileWarn(p){const w=[],ru=num(p.Ru),rs=num(p.Rs),rb=num(p.Rb);
+ if(p.no&&D.piles.filter(x=>clean(x.no).replace(/\s+/g,'').toUpperCase()===clean(p.no).replace(/\s+/g,'').toUpperCase()).length>1)w.push('No. tiang ini dipakai lebih dari sekali.');
+ const miss=[['Ru','daya dukung total'],['Rs','friksi'],['Rb','ujung'],['S','penurunan total'],['Sr','penurunan tetap']].filter(([k])=>!isFinite(num(p[k]))).map(x=>x[1]);if(miss.length)w.push('Belum diisi: '+miss.join(', ')+'.');
+ if(!pd(p.date))w.push('Tanggal uji belum diisi.');
  if(isFinite(ru)&&isFinite(rs)&&isFinite(rb)&&Math.abs(rs+rb-ru)>0.15)w.push(`Friksi + ujung = ${(rs+rb).toFixed(1)} ton, tidak sama dengan total ${ru.toFixed(1)} ton.`);
  if(num(p.LP)>num(p.LE))w.push('LP lebih besar dari LE; periksa panjang di bawah sensor.');if(num(p.LE)>num(p.LT))w.push('LE lebih besar dari LT.');
  if(isFinite(num(p.Sr))&&isFinite(num(p.S))&&num(p.Sr)>num(p.S))w.push('Penurunan tetap lebih besar dari penurunan total.');
@@ -510,8 +555,12 @@ function renderPiles(){$('piles').innerHTML=D.piles.map((p,i)=>{const w=pileWarn
  <label class="f full">Palu<input id="pl${p.id}ham" data-p="${i}" data-k="ham" value="${esc(p.ham)}"></label>
  ${PF.slice(5).map(([k,l,t])=>`<label class="f${k==='date'?' full':''}">${l}<input id="pl${p.id}${k}" type="${t}" step="0.1" data-p="${i}" data-k="${k}" value="${esc(p[k])}"></label>`).join('')}</div>
  <div id="pw${p.id}">${w.map(x=>`<p class="warn">${esc(x)}</p>`).join('')}</div></div>`}).join('')}
+function issues(){const out=[];if(!D.piles.length)out.push('Belum ada tiang uji.');
+ if(!clean(D.r.no).trim())out.push('No. laporan masih kosong.');if(!pd(D.r.date))out.push('Tanggal laporan belum diisi.');if(!clean(D.p.name).trim())out.push('Nama proyek masih kosong.');
+ D.piles.forEach((p,i)=>{const w=pileWarn(p);if(w.length)out.push(`${clean(p.no)||'Tiang '+(i+1)}: ${w.join(' ')}`)});return out}
+function renderChecks(){const is=issues();$('checks').innerHTML=is.length?`<div class="chkbox" role="status"><b>Periksa sebelum unduh (${is.length})</b><ul>${is.slice(0,8).map(x=>`<li>${esc(x)}</li>`).join('')}${is.length>8?`<li>dan ${is.length-8} lainnya</li>`:''}</ul></div>`:''}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
-let rt=null;function refresh(){clearTimeout(rt);rt=setTimeout(()=>{renderPreview();save()},150)}
+let rt=null;function refresh(){clearTimeout(rt);rt=setTimeout(()=>{renderPreview();renderChecks();save()},150)}
 function flash(m,bad){const f=$('flash');f.textContent=m;f.style.color=bad?'var(--orgT)':'';clearTimeout(flash.t);flash.t=setTimeout(()=>f.textContent='',8000)}
 
 document.addEventListener('input',e=>{const el=e.target;if(!D||el.type==='file')return;
@@ -534,14 +583,17 @@ document.addEventListener('click',async e=>{const b=e.target.closest('button');i
    ['Ru','Rs','Rb','S','Sr','date'].forEach(k=>{if(o[k]!=null)p[k]=k==='date'?o[k]:String(+(+o[k]).toFixed(2))})});
   $('pasteMsg').textContent=`Terbaca ${found.length} tiang: ${found.map(o=>o.no).join(', ')} (${upd} diperbarui, ${add} ditambahkan). Lengkapi LT, LE, LP dan dimensi secara manual.`;renderPiles();refresh()}
  else if(b.id==='bReset'){const s=D.s;D=DEF();D.s=s;fillForm();refresh();flash('Data contoh dimuat ulang. Nama penandatangan dipertahankan.')}
- else if(b.id==='bWord'){b.disabled=true;flash('Menyusun dokumen Word…');try{const blob=await buildDocx();await saveFile(fileBase()+'.docx',blob)}catch(err){flash(err&&err.message==='lib'?'Library Word belum termuat; periksa koneksi internet lalu coba lagi.':'Gagal membuat file Word.',true)}b.disabled=false}
- else if(b.id==='bPdf'){b.disabled=true;try{const blob=await buildPdf();await saveFile(fileBase()+'.pdf',blob)}catch(err){flash(err&&err.message==='lib'?'Library PDF belum termuat; periksa koneksi internet lalu coba lagi.':'Gagal membuat PDF.',true)}b.disabled=false}});
+ else if((b.id==='bWord'||b.id==='bPdf')&&!D.piles.length){flash('Tambahkan minimal satu tiang uji sebelum mengunduh laporan.',true)}
+ else if(b.id==='bWord'){b.disabled=true;flash('Menyusun dokumen Word…');try{const blob=await buildDocx();await saveFile(fileBase()+'.docx',blob);noteIssues()}catch(err){flash(err&&err.message==='lib'?'Library Word belum termuat; periksa koneksi internet lalu coba lagi.':'Gagal membuat file Word.',true)}b.disabled=false}
+ else if(b.id==='bPdf'){b.disabled=true;try{const blob=await buildPdf();await saveFile(fileBase()+'.pdf',blob);noteIssues()}catch(err){flash(err&&err.message==='lib'?'Library PDF belum termuat; periksa koneksi internet lalu coba lagi.':'Gagal membuat PDF.',true)}b.disabled=false}});
+function noteIssues(){const n=issues().length;if(n)setTimeout(()=>flash(`File dibuat, tapi masih ada ${n} catatan di kotak “Periksa sebelum unduh”.`,true),1600)}
 const fileBase=()=>`Laporan PDA - ${clean(D.p.name).slice(0,60).replace(/[^\p{L}\p{N} ._-]/gu,'').trim()||'proyek'}`;
 async function saveFile(fn,blob){
  if(window.claude&&typeof window.claude.use==='function'){let dl=null;try{dl=await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),5000))])}catch(e){}
   if(dl){try{await dl.save({filename:fn,data:blob});flash(fn.endsWith('.pdf')?'File PDF tersimpan.':'File Word tersimpan.')}catch(err){flash(err&&err.code==='declined'?'Unduhan dibatalkan.':'Unduhan tidak tersedia di tampilan ini.',true)}return}}
  const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);flash(fn.endsWith('.pdf')?'File PDF diunduh.':'File Word diunduh.')}
 
+try{document.fonts.ready.then(()=>{if(D)renderPreview()})}catch(e){}
 const ro=new ResizeObserver(()=>fit());ro.observe($('prev'));
 const valid=s=>s&&s.r&&s.p&&s.s&&s.o&&Array.isArray(s.piles);
 const start=d=>{let s=valid(d)?d:null;if(!s){try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}}D=valid(s)?s:DEF();if(D.o.qr==null)D.o.qr=true;uid=Math.max(uid,...D.piles.map(p=>+p.id||0))+1;fillForm();renderPreview()};
